@@ -459,6 +459,56 @@ class GeradorLexico:
         # tokens_por_estado guarda o token correspondente a cada um dos estados finais do automato resultante
         return estados_d, dtran_d, finais_d, simbolos_afd, tokens_por_estado
     
+    #########################################################################
+    # 5.1) EXECUÇÃO DO AFD PARA UMA SENTENÇA
+    #########################################################################
+    
+    def simular_sentenca_afd(self, sentenca, dtran_d, finais_d, tokens_por_estado, estado_inicial=0):
+        estado = estado_inicial
+        finais_set = set(finais_d)
+
+        for simbolo in sentenca:
+            if simbolo not in dtran_d[estado]:
+                return (sentenca, "erro!")
+            estado = dtran_d[estado][simbolo]
+
+        if estado in finais_set:
+            er_correspondente = tokens_por_estado[estado]
+            return (sentenca, er_correspondente)
+
+        return (sentenca, "erro!")
+        
+    def processar_arquivo_sentencas(
+        self,
+        caminho_entrada,
+        caminho_saida,
+        dtran_d,
+        finais_d,
+        tokens_por_estado,
+        estado_inicial=0,
+        ignorar_linhas_vazias=True,
+    ):
+        tokens_gerados = []
+
+        with open(caminho_entrada, "r", encoding="utf-8") as arq_in:
+            for linha in arq_in:
+                # Remove apenas a quebra de linha ao final ('\r' e '\n'), preservando espaços internos
+                sentenca = linha.rstrip("\r\n")
+
+                if ignorar_linhas_vazias and sentenca == "":
+                    continue
+
+                sentenca_res, er_ou_erro = self.simular_sentenca_afd(
+                    sentenca, dtran_d, finais_d, tokens_por_estado, estado_inicial
+                )
+                tokens_gerados.append((sentenca_res, er_ou_erro))
+
+        with open(caminho_saida, "w", encoding="utf-8") as arq_out:
+            for sentenca_res, er_ou_erro in tokens_gerados:
+                arq_out.write(f"<{sentenca_res}, {er_ou_erro}>\n")
+
+        return tokens_gerados
+    
     ##########################
     # 0) UMA AFD POR EXPRESSÃO
     ##########################
