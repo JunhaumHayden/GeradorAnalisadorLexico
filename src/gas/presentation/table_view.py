@@ -1,127 +1,167 @@
-"""Visualização de autômatos em forma de tabela de transições.
+"""Visualização textual de gramática, conjuntos, coleção canônica e tabelas do GAS.
 
-Colunas de símbolos com transições idênticas (por exemplo, as 52 letras de
-`[a-zA-Z]`) são agrupadas em uma só coluna, rotulada de forma compacta.
-
-Convenções: `->` marca o estado inicial, `*` os de aceitação; a coluna final
-mostra o padrão reconhecido. A ε-transição é escrita `&`.
+Convenções: `<nome>` é não terminal, `&` é ε, `$` é o fim da entrada, `.` nos
+itens é o ponto LR(0), `sN` é shift para o estado N, `rN` é reduzir pela
+produção N (numeração da gramática, a partir de 1; a 0 é a de aumento), `acc`
+é aceitar e `-` é célula vazia (erro).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Hashable
+from collections.abc import Mapping, Sequence
 
-from gal.domain import EPSILON, Dfa, Nfa
-
-_MIN_RANGE = 3
-
-
-def format_dfa(dfa: Dfa, title: str = "") -> str:
-    """Tabela de transições de um AFD (`-` = sem transição)."""
-    states = dfa.states
-
-    def cell(state: int, symbol: str) -> str:
-        target = dfa.step(state, symbol)
-        return "-" if target is None else f"q{target}"
-
-    columns = _group_columns(dfa.alphabet, states, lambda s, c: dfa.step(s, c))
-    return _render(
-        title,
-        states,
-        dfa.start,
-        dfa.accepting,
-        [(label, symbols[0]) for label, symbols in columns],
-        cell,
-    )
+from gas.domain import (
+    END,
+    EPSILON,
+    Accept,
+    Action,
+    Conflict,
+    Grammar,
+    Item,
+    Lr0Automaton,
+    NonTerminal,
+    ParseStep,
+    ParseTable,
+    Production,
+    Reduce,
+    Shift,
+    Terminal,
+)
 
 
-def format_nfa(nfa: Nfa, title: str = "") -> str:
-    """Tabela de transições de um AFND (conjuntos entre chaves; `&` = ε)."""
-    states = nfa.states
+def format_grammar(grammar: Grammar) -> str:
+    """Produções numeradas a partir de 1 (os números usados nas ações `rN`)."""
+    width = len(str(len(grammar.productions)))
+    lines = [f"{n:>{width}}: {p}" for n, p in enumerate(grammar.productions, start=1)]
+    return "Gramática\n" + "\n".join(lines) + "\n"
 
-    def targets(state: int, symbol: str) -> frozenset[int]:
-        return nfa.transitions.get(state, {}).get(symbol, frozenset())
 
-    def cell(state: int, symbol: str) -> str:
-        found = sorted(targets(state, symbol))
-        if not found:
-            return "-"
-        if len(found) == 1:
-            return f"q{found[0]}"
-        return "{" + ",".join(f"q{t}" for t in found) + "}"
+def format_first_follow(
+    grammar: Grammar,
+    first: Mapping[object, frozenset[Terminal]],
+    nullable: frozenset[NonTerminal],
+    follow: Mapping[NonTerminal, frozenset[Terminal]],
+) -> str:
+    """FIRST (com `&` quando o não terminal deriva ε) e FOLLOW de cada não terminal."""
+    names = [str(nt) for nt in grammar.nonterminals]
+    width = max(len(n) for n in names)
 
-    columns = _group_columns(nfa.alphabet, states, targets)
-    headers = [(label, symbols[0]) for label, symbols in columns]
-    if any(EPSILON in row for row in nfa.transitions.values()):
-        headers.append((EPSILON, EPSILON))
-    return _render(title, states, nfa.start, nfa.accepting, headers, cell)
+    def render(items: list[str]) -> str:
+        return "{ " + ", ".join(items) + " }" if items else "{ }"
+
+    first_lines, follow_lines = [], []
+    for nt in grammar.nonterminals:
+        members = sorted(str(t) for t in first[nt])
+        if nt in nullable:
+            members.append(EPSILON)
+        first_lines.append(f"FIRST({nt})".ljust(width + 8) + " = " + render(members))
+        ordered = sorted(str(t) for t in follow[nt] if t != END)
+        if END in follow[nt]:
+            ordered.append(END.name)
+        follow_lines.append(f"FOLLOW({nt})".ljust(width + 9) + " = " + render(ordered))
+    return "\n".join(first_lines) + "\n\n" + "\n".join(follow_lines) + "\n"
+
+
+def format_item(item: Item, productions: tuple[Production, ...]) -> str:
+    production = productions[item.production]
+    body = [str(s) for s in production.body]
+    body.insert(item.dot, ".")
+    return f"{production.head} ::= {' '.join(body)}"
+
+
+def format_collection(
+    grammar: Grammar, automaton: Lr0Automaton, *, kernel_only: bool = False
+) -> str:
+    """Coleção canônica LR(0): itens de cada estado e suas transições GOTO."""
+    blocks = []
+    for state, items in enumerate(automaton.states):
+        shown = [i for i in sorted(items) if not kernel_only or i.dot > 0 or i.production == 0]
+        lines = [f"I{state}" + (" (núcleo)" if kernel_only else "")]
+        lines += [f"    {format_item(i, grammar.productions)}" for i in shown]
+        row = automaton.transitions.get(state, {})
+        if row:
+            moves = ", ".join(f"{symbol} -> I{target}" for symbol, target in row.items())
+            lines.append(f"    goto: {moves}")
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks) + "\n"
+
+
+def format_parse_table(table: ParseTable, *, as_list: bool = False) -> str:
+    """Tabela SLR: matriz ACTION/GOTO (padrão) ou uma linha por estado (`as_list`)."""
+    return _format_list(table) if as_list else _format_matrix(table)
+
+
+def format_conflicts(conflicts: Sequence[Conflict], productions: tuple[Production, ...]) -> str:
+    return "".join(f"{c.describe(productions)}\n" for c in conflicts)
+
+
+def format_trace(steps: Sequence[ParseStep]) -> str:
+    """Pilha de execução: passo, pilha (estados e símbolos), próxima entrada e ação."""
+    rows = [
+        [str(n), " ".join(step.stack), step.lookahead, step.action]
+        for n, step in enumerate(steps, start=1)
+    ]
+    return _grid(["passo", "pilha", "entrada", "ação"], rows)
 
 
 # --- internos ---------------------------------------------------------------
 
 
-def _group_columns(
-    alphabet: list[str],
-    states: list[int],
-    lookup: Callable[[int, str], Hashable],
-) -> list[tuple[str, list[str]]]:
-    """Agrupa símbolos cuja coluna de transições é idêntica; devolve (rótulo, símbolos)."""
-    groups: dict[tuple, list[str]] = {}
-    for symbol in alphabet:
-        signature = tuple(lookup(state, symbol) for state in states)
-        groups.setdefault(signature, []).append(symbol)
-    return [(_group_label(symbols), symbols) for symbols in groups.values()]
+def _cell(action: Action | None) -> str:
+    match action:
+        case None:
+            return "-"
+        case Shift(state):
+            return f"s{state}"
+        case Reduce(production):
+            return f"r{production}"
+        case Accept():
+            return "acc"
+    raise TypeError(f"ação desconhecida: {action!r}")
 
 
-def _symbol_label(char: str) -> str:
-    return {"\n": "\\n", "\t": "\\t", "\r": "\\r", " ": "␣", EPSILON: "\\&"}.get(char, char)
+def _format_matrix(table: ParseTable) -> str:
+    states = table.states
+    terminals = [*sorted(table.terminals), END]
+    nonterminals = sorted(
+        {nt for row in table.goto.values() for nt in row},
+        key=lambda nt: [p.head for p in table.productions].index(nt),
+    )
+
+    action_rows = [
+        [str(s), *(_cell(table.action.get(s, {}).get(t)) for t in terminals)] for s in states
+    ]
+    goto_rows = [
+        [str(s), *(str(table.goto.get(s, {}).get(nt, "-")) for nt in nonterminals)] for s in states
+    ]
+    return (
+        "ACTION\n"
+        + _grid(["estado", *map(str, terminals)], action_rows)
+        + "\nGOTO\n"
+        + _grid(["estado", *map(str, nonterminals)], goto_rows)
+    )
 
 
-def _group_label(symbols: list[str]) -> str:
-    if len(symbols) == 1:
-        return _symbol_label(symbols[0])
-    ordered = sorted(symbols)
-    parts: list[str] = []
-    index = 0
-    while index < len(ordered):
-        end = index
-        while end + 1 < len(ordered) and ord(ordered[end + 1]) == ord(ordered[end]) + 1:
-            end += 1
-        if end - index + 1 >= _MIN_RANGE:
-            parts.append(f"{_symbol_label(ordered[index])}-{_symbol_label(ordered[end])}")
-        else:
-            parts.extend(_symbol_label(c) for c in ordered[index : end + 1])
-        index = end + 1
-    return "[" + "".join(parts) + "]"
+def _format_list(table: ParseTable) -> str:
+    lines = []
+    for state in table.states:
+        actions = ", ".join(
+            f"{t} {_cell(a)}" for t, a in sorted(table.action.get(state, {}).items())
+        )
+        gotos = ", ".join(f"{nt} {s}" for nt, s in sorted(table.goto.get(state, {}).items()))
+        lines.append(f"estado {state}")
+        if actions:
+            lines.append(f"    ACTION: {actions}")
+        if gotos:
+            lines.append(f"    GOTO:   {gotos}")
+    return "\n".join(lines) + "\n"
 
 
-def _render(
-    title: str,
-    states: list[int],
-    start: int,
-    accepting: dict[int, str],
-    headers: list[tuple[str, str]],
-    cell: Callable[[int, str], str],
-) -> str:
-    """Monta a tabela; `headers` é uma lista de (rótulo, símbolo representante)."""
-    labels = [label for label, _ in headers]
-    has_tokens = bool(accepting)
-    header_row = ["estado", *labels] + (["token"] if has_tokens else [])
-
-    rows: list[list[str]] = []
-    for state in states:
-        marker = ("->" if state == start else "") + ("*" if state in accepting else "")
-        row = [f"{marker}q{state}"]
-        row.extend(cell(state, symbol) for _, symbol in headers)
-        if has_tokens:
-            row.append(accepting.get(state, ""))
-        rows.append(row)
-
-    widths = [max(len(r[i]) for r in [header_row, *rows]) for i in range(len(header_row))]
+def _grid(headers: list[str], rows: list[list[str]]) -> str:
+    widths = [max(len(r[i]) for r in [headers, *rows]) for i in range(len(headers))]
 
     def line(values: list[str]) -> str:
         return " | ".join(v.ljust(w) for v, w in zip(values, widths, strict=True)).rstrip()
 
     separator = "-+-".join("-" * w for w in widths)
-    body = [line(header_row), separator, *(line(r) for r in rows)]
-    return "\n".join(([title] if title else []) + body) + "\n"
+    return "\n".join([line(headers), separator, *(line(r) for r in rows)]) + "\n"

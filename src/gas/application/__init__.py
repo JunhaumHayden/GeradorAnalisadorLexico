@@ -1,6 +1,6 @@
-"""Casos de uso: projeto e execução do analisador léxico."""
+"""Casos de uso: projeto e execução do analisador sintático SLR."""
 
-from gal.application.definitions import parse_definitions
-from gal.application.use_cases import GenerationResult, generate_analyzer, run_analyzer
+from gas.application.grammar_reader import parse_grammar
+from gas.application.use_cases import GenerationResult, generate_parser, run_parser
 
-__all__ = ["GenerationResult", "generate_analyzer", "parse_definitions", "run_analyzer"]
+__all__ = ["GenerationResult", "generate_parser", "parse_grammar", "run_parser"]

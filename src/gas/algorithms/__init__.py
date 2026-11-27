@@ -1,18 +1,19 @@
-"""Algoritmos de construção e manipulação de autômatos finitos."""
+"""Algoritmos do analisador sintático SLR (Aho, seções 4.4.2 e 4.6)."""
 
-from gal.algorithms.automata_union import union_with_epsilon
-from gal.algorithms.determinization import determinize, epsilon_closure
-from gal.algorithms.minimization import minimize
-from gal.algorithms.regex_parser import parse_regex
-from gal.algorithms.regex_to_dfa import regex_to_dfa
-from gal.algorithms.scanner import tokenize
+from gas.algorithms.first_follow import compute_first, compute_follow, first_of_sequence
+from gas.algorithms.lr0 import augment, canonical_collection, closure, goto, kernel
+from gas.algorithms.lr_parser import parse
+from gas.algorithms.slr_table import build_slr_table
 
 __all__ = [
-    "determinize",
-    "epsilon_closure",
-    "minimize",
-    "parse_regex",
-    "regex_to_dfa",
-    "tokenize",
-    "union_with_epsilon",
+    "augment",
+    "build_slr_table",
+    "canonical_collection",
+    "closure",
+    "compute_first",
+    "compute_follow",
+    "first_of_sequence",
+    "goto",
+    "kernel",
+    "parse",
 ]

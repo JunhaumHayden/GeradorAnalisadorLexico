@@ -1,4 +1,4 @@
-"""Permite executar com `python -m gal`."""
+"""Permite executar com `python -m gas`."""
 
 from gas.presentation.cli import main
 

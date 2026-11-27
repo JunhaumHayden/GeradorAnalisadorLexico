@@ -7,7 +7,7 @@
     "runArgs": [
     "--name", "formais-dev"
     ],
-    "remoteUser": "developer",
+    "remoteUser": "root",
     "workspaceFolder": "/workspace",
     "postCreateCommand": "python -m pip install -e '.[dev]'",
     "customizations": {

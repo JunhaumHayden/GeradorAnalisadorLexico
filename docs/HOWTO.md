@@ -11,6 +11,46 @@ instalado, use `PYTHONPATH=src python -m gal ...` no lugar de `gal ...`.
 ```bash
 pip install -e ".[dev]"     # opcional: instala o comando `gal`
 ```
+> Obs: Pode ser necessário incluir o diretório no `path` do terminal. 
+
+Caso retorne a mensagem:
+```bash
+Successfully built gal
+Installing collected packages: gal
+  Attempting uninstall: gal
+    Found existing installation: gal 0.1.0
+    Uninstalling gal-0.1.0:
+      Successfully uninstalled gal-0.1.0
+  WARNING: The script gal is installed in '/home/developer/.local/bin' which is not on PATH.
+  Consider adding this directory to PATH or, if you prefer to suppress this warning, use --no-warn-script-location.
+Successfully installed gal-0.1.0
+```
+Execute:
+```bash 
+export PATH="/home/developer/.local/bin:$PATH"
+```
+e verifique com:
+```bash 
+gal --help
+```
+
+que deve retornar:
+```bash
+usage: gal [-h] {gerar,analisar,mostrar} ...
+
+GAL — Gerador de Analisadores Léxicos
+
+positional arguments:
+  {gerar,analisar,mostrar}
+    gerar               projeta o analisador a partir das definições
+    analisar            executa o analisador sobre um texto fonte
+    mostrar             visualiza tabelas e autômatos
+
+options:
+  -h, --help            show this help message and exit
+
+```
+
 
 ## 1. Escrever as definições regulares
 

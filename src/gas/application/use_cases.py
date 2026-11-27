@@ -1,60 +1,90 @@
-"""Casos de uso do GAL: projetar um analisador léxico e executá-lo."""
+"""Casos de uso do GAS: projetar um analisador SLR e executá-lo."""
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from gal.algorithms import (
-    determinize,
-    minimize,
-    regex_to_dfa,
-    tokenize,
-    union_with_epsilon,
+from gas.algorithms import (
+    augment,
+    build_slr_table,
+    canonical_collection,
+    compute_first,
+    compute_follow,
+    parse,
 )
-from gal.application.definitions import parse_definitions
-from gal.domain import DefinitionError, Dfa, Nfa, RegularDefinition, Token
+from gas.application.grammar_reader import parse_grammar
+from gas.domain import (
+    Conflict,
+    ConflictError,
+    Grammar,
+    Lr0Automaton,
+    NonTerminal,
+    ParseResult,
+    ParseTable,
+    Symbol,
+    Terminal,
+    TokenLike,
+)
 
 
 @dataclass(frozen=True)
 class GenerationResult:
-    """Todos os artefatos produzidos ao projetar um analisador léxico."""
+    """Todos os artefatos produzidos ao projetar um analisador sintático SLR."""
 
-    definitions: tuple[RegularDefinition, ...]
-    token_names: tuple[str, ...]  # em ordem de prioridade
-    afds: dict[str, Dfa]  # AFD de cada ER, direto da conversão
-    minimized_afds: dict[str, Dfa]  # os mesmos AFDs, minimizados
-    afnd: Nfa  # união dos AFDs minimizados via ε-transições
-    table: Dfa  # tabela de análise léxica (AFND determinizado)
+    grammar: Grammar
+    augmented: Grammar
+    first: dict[Symbol, frozenset[Terminal]]
+    nullable: frozenset[NonTerminal]
+    follow: dict[NonTerminal, frozenset[Terminal]]
+    automaton: Lr0Automaton
+    table: ParseTable
+
+    @property
+    def conflicts(self) -> tuple[Conflict, ...]:
+        """Conflitos aceitos pela política (shift/reduce resolvidos a favor do shift)."""
+        return self.table.conflicts
 
 
-def generate_analyzer(definitions_text: str) -> GenerationResult:
-    """Projeta o analisador léxico a partir do texto de definições regulares.
+def generate_parser(
+    grammar_text: str,
+    *,
+    strict: bool = False,
+    progress: Callable[[str], None] | None = None,
+) -> GenerationResult:
+    """Projeta o analisador SLR a partir do texto da gramática.
 
-    Pipeline: ER → AFD (Aho) → minimização → união com ε → determinização.
+    Pipeline: leitura → FIRST → FOLLOW → coleção canônica LR(0) → tabela SLR.
+
+    Conflitos reduce/reduce são sempre erro. Conflitos shift/reduce são erro só
+    com `strict=True`; caso contrário ficam resolvidos a favor do shift (como
+    nos geradores usuais, p. ex. o "else pendente") e listados em `conflicts`.
+
+    `progress` recebe uma mensagem curta ao iniciar cada etapa.
     """
-    definitions = parse_definitions(definitions_text)
-    tokens = [d for d in definitions if d.is_token]
-    if not tokens:
-        raise DefinitionError(
-            "nenhuma definição de token (todas são auxiliares ou o arquivo é vazio)"
-        )
+    notify = progress or (lambda _message: None)
 
-    afds = {d.name: regex_to_dfa(d.expression, d.name) for d in tokens}
-    minimized = {name: minimize(afd) for name, afd in afds.items()}
-    names = tuple(afds)
-    afnd = union_with_epsilon([minimized[name] for name in names])
-    table = determinize(afnd, priority=names)
+    notify("Lendo a gramática")
+    grammar = parse_grammar(grammar_text)
+    augmented = augment(grammar)
 
-    return GenerationResult(
-        definitions=tuple(definitions),
-        token_names=names,
-        afds=afds,
-        minimized_afds=minimized,
-        afnd=afnd,
-        table=table,
-    )
+    notify("Calculando FIRST")
+    first, nullable = compute_first(grammar)
+    notify("Calculando FOLLOW")
+    follow = compute_follow(grammar, first, nullable)
+    notify("Construindo a coleção canônica de itens LR(0)")
+    automaton = canonical_collection(augmented)
+    notify("Construindo a tabela SLR")
+    table = build_slr_table(augmented, automaton, follow)
+
+    fatal = [c for c in table.conflicts if strict or c.kind == "reduce/reduce"]
+    if fatal:
+        lines = "\n".join(f"  - {c.describe(table.productions)}" for c in fatal)
+        raise ConflictError(f"a gramática não é SLR(1): {len(fatal)} conflito(s)\n{lines}")
+
+    return GenerationResult(grammar, augmented, first, nullable, follow, automaton, table)
 
 
-def run_analyzer(table: Dfa, source_text: str, *, whole_words: bool = False) -> list[Token]:
-    """Executa o analisador (tabela) sobre o texto fonte."""
-    return tokenize(table, source_text, whole_words=whole_words)
+def run_parser(table: ParseTable, tokens: Sequence[TokenLike]) -> ParseResult:
+    """Executa o analisador (tabela) sobre a lista de tokens."""
+    return parse(table, tokens)
