@@ -1,11 +1,11 @@
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gal"
-version = "0.1.0"
-description = "Framework para geração de analisadores léxicos a partir de expressões regulares."
+name = "Analisadores"
+version = "0.2.0"
+description = "GAL (analisadores léxicos) e GAS (analisadores sintáticos SLR)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []
@@ -48,11 +48,15 @@ where = ["src"]
 
 [project.scripts]
 gal = "gal.presentation.cli:main"
+gas = "gas.presentation.cli:main"
+analyzer = "integration.cli:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "tests"]
-addopts = "-ra"
+# importlib: permite arquivos de teste com o mesmo nome em pastas diferentes
+# (tests/gal/..., tests/gas/...) sem exigir __init__.py.
+addopts = "--import-mode=importlib"
 
 [tool.ruff]
 line-length = 100

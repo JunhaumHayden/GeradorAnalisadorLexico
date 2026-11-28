@@ -1,0 +1,9 @@
+# Palavras reservadas: carregadas na tabela de símbolos antes da análise.
+# Casam com o padrão id; a consulta à TS decide que são <palavra, PR>.
+const var proc funcao ref val
+intervalo cadeia vetor de
+inteiro real booleano caracter
+inicio fim se entao senao enquanto faca repita ate
+leia escreva
+ou e nao
+falso verdadeiro

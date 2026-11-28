@@ -1,0 +1,5 @@
+var x : inteiro;
+
+inicio
+  x := 3 @ 4
+fim.

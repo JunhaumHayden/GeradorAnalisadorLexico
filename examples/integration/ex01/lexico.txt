@@ -1,0 +1,32 @@
+# Definição léxica da linguagem da gramática examples/gas/grammars/ex01.txt.
+#
+# Os nomes de padrão que coincidem com terminais da gramática (id, num_int,
+# num_real, literal) vão para a tabela de símbolos. Os demais nomes são livres:
+# símbolos como "(" ou ":=" são ligados à gramática pelo próprio lexema.
+
+id: [a-zA-Z_]([a-zA-Z_] | [0-9])*
+num_real: [0-9]+\.[0-9]+
+num_int: [0-9]+
+# Literal: aspas, caracteres imprimíveis (sem aspas) e aspas.
+literal: "[ !#-~À-ÿ]*"
+
+ponto_ponto: \.\.
+ponto: \.
+ponto_virgula: ;
+virgula: ,
+dois_pontos: :
+atrib: :=
+igual: =
+menor: <
+maior: >
+menor_igual: <=
+maior_igual: >=
+diferente: <>
+mais: \+
+menos: -
+vezes: \*
+divide: /
+abre_par: \(
+fecha_par: \)
+abre_col: \[
+fecha_col: \]

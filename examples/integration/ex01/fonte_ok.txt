@@ -1,0 +1,26 @@
+const inteiro max = 10;
+var i, soma : inteiro;
+var nome : cadeia[20];
+var v : vetor[10] de real;
+
+proc imprime(val x : inteiro);
+inicio
+  escreva(x)
+fim;
+
+funcao dobro(val n : inteiro) : inteiro;
+inicio
+  dobro := n * 2
+fim;
+
+inicio
+  soma := 0;
+  i := 1;
+  enquanto i <= max faca
+  inicio
+    soma := soma + dobro(i);
+    i := i + 1
+  fim;
+  se soma > 50 entao escreva("grande") senao escreva("pequeno");
+  imprime(soma)
+fim.

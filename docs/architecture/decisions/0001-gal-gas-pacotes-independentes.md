@@ -15,7 +15,7 @@ consome a saída do léxico, o que convida a importar um módulo do outro.
   `column`): quem tiver esses atributos serve, inclusive o `Token` do GAL, sem herança nem import.
 - O pacote `integration` é o único que conhece os dois. Nele ficam a tabela de símbolos, a
   conversão token GAL -> terminal GAS, o projeto (diretório com as tabelas geradas) e o comando
-  `ine5421`.
+  `analyzer`.
 - Dentro de cada pacote, as camadas só dependem para baixo (domain < algorithms < application;
   infrastructure depende só de domain; presentation vê todas).
 - A tabela de símbolos fica no `integration` porque nem o léxico nem o sintático precisam dela.

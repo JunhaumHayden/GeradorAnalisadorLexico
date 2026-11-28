@@ -2,7 +2,7 @@
 
 O GAS recebe uma gramática livre de contexto e gera um analisador **SLR(1)** (tabela
 ACTION/GOTO). Como o GAL, tem duas etapas independentes: **gerar** a tabela e **analisar** uma
-entrada com ela. O GAS não depende do GAL; para ligar os dois use o `ine5421`
+entrada com ela. O GAS não depende do GAL; para ligar os dois use o `analyzer`
 ([HowTo da integração](../integration/HOWTO.md)).
 
 Dentro do Dev Container use `gas ...` (após `pip install -e ".[dev]"`) ou

@@ -1,108 +1,93 @@
-"""Pipeline completo (definições -> tabela -> tokens) sobre os arquivos de exemplo."""
+"""Pipeline completo (léxico + tabela de símbolos + sintático) sobre a linguagem de exemplo."""
 
-from pathlib import Path
+from collections import Counter
 
-import pytest
-
-from gal.application import generate_analyzer, run_analyzer
-from gal.infrastructure import load_table, read_text, save_table
-
-EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+from gal.infrastructure import read_text
+from integration.use_cases import analyze_source
+from support import EX01_DIR
 
 
-def tokens_of(definitions: str, source: str, **kwargs) -> list[str]:
-    result = generate_analyzer(read_text(EXAMPLES / "definitions" / definitions))
-    text = read_text(EXAMPLES / "source_files" / source)
-    return [str(t) for t in run_analyzer(result.table, text, **kwargs)]
+def run(project, name):
+    return analyze_source(project, read_text(EX01_DIR / name))
 
 
-def test_example_1_from_the_assignment():
-    assert tokens_of("ex1_id_num.txt", "ex1_fonte.txt") == [
-        "<a1, id>",
-        "<0, num>",
-        "<teste2, id>",
-        "<21, num>",
-        "<alpha123, id>",
-        "<3444, num>",
-        "<a43teste, id>",
+def test_example_language_only_warns_about_the_dangling_else(ex01_generation):
+    assert len(ex01_generation.warnings) == 1
+    assert "senao" in ex01_generation.warnings[0]
+
+
+def test_every_grammar_terminal_can_be_produced_by_the_lexer(ex01_generation):
+    assert not any("não é produzido" in w for w in ex01_generation.warnings)
+    assert len(ex01_generation.project.terminals) == 54
+    assert len(ex01_generation.project.reserved_words) == 30
+
+
+def test_correct_program_is_accepted(ex01_project):
+    execution = run(ex01_project, "fonte_ok.txt")
+    assert execution.accepted
+    assert execution.lexical_errors == ()
+    assert execution.parse.steps[-1].action == "aceitar"
+
+
+def test_symbol_table_starts_with_the_reserved_words(ex01_project):
+    entries = run(ex01_project, "fonte_ok.txt").symbols
+    reserved = [e for e in entries if e.category == "PR"]
+    assert len(reserved) == 30
+    assert [e.address for e in reserved] == list(range(30))
+    assert [e.address for e in entries] == list(range(len(entries)))
+
+
+def test_each_lexeme_appears_once_in_the_symbol_table(ex01_project):
+    entries = run(ex01_project, "fonte_ok.txt").symbols
+    assert max(Counter(e.lexeme for e in entries).values()) == 1
+    by_category = Counter(e.category for e in entries)
+    assert by_category == {"PR": 30, "id": 9, "num_int": 6, "literal": 2}
+
+
+def test_repeated_identifiers_share_the_same_address(ex01_project):
+    execution = run(ex01_project, "fonte_ok.txt")
+    soma = [t for t in execution.tokens if t.lexeme == "soma"]
+    assert len(soma) > 2
+    assert len({t.address for t in soma}) == 1
+    assert all(str(t) == f"<id, {soma[0].address}>" for t in soma)
+
+
+def test_reserved_words_are_tokens_pr_not_ids(ex01_project):
+    execution = run(ex01_project, "fonte_ok.txt")
+    inicio = [t for t in execution.tokens if t.lexeme == "inicio"]
+    assert inicio
+    assert all(str(t) == "<inicio, PR>" for t in inicio)
+
+
+def test_symbols_and_literals_are_tokens_without_symbol_table_entry(ex01_project):
+    execution = run(ex01_project, "fonte_ok.txt")
+    atrib = next(t for t in execution.tokens if t.lexeme == ":=")
+    assert (atrib.terminal, atrib.address, str(atrib)) == (":=", None, "<:=, atrib>")
+
+
+def test_syntax_error_is_reported_with_its_position(ex01_project):
+    execution = run(ex01_project, "fonte_erro_sintatico.txt")
+    assert not execution.accepted
+    assert execution.lexical_errors == ()
+    error = execution.parse.error
+    assert (error.lexeme, error.line, error.column) == ("escreva", 5, 16)
+    assert "entao" in error.expected
+
+
+def test_lexical_error_rejects_the_input_without_running_the_parser(ex01_project):
+    execution = run(ex01_project, "fonte_erro_lexico.txt")
+    assert not execution.accepted
+    assert execution.parse is None
+    [error] = execution.lexical_errors
+    assert (error.lexeme, error.line, error.column) == ("@", 4, 10)
+
+
+def test_maximal_munch_in_the_language(ex01_project):
+    execution = analyze_source(ex01_project, "inicio v[1..10] := 3.14; x := a <= b <> c fim.")
+    lexemes = [t.lexeme for t in execution.tokens]
+    # "1..10" não vira o real "1." nem dois pontos soltos; ":=", "<=" e "<>" são um token só.
+    assert lexemes == [
+        *("inicio", "v", "[", "1", "..", "10", "]", ":=", "3.14", ";"),
+        *("x", ":=", "a", "<=", "b", "<>", "c", "fim", "."),
     ]
-
-
-def test_example_2_with_prefix_expressions_matches_the_assignment_output():
-    assert tokens_of("ex2_prefixo.txt", "ex2_fonte.txt") == [
-        "<aa, er1>",
-        "<bbbba, er2>",
-        "<ababab, er1>",
-        "<bbbbb, er2>",
-    ]
-
-
-def test_example_2_literal_expressions_overlap_and_first_definition_wins():
-    # a?(a|b)+ e b?(a|b)+ aceitam as mesmas cadeias: todas caem em er1.
-    assert tokens_of("ex2_literal.txt", "ex2_fonte.txt") == [
-        "<aa, er1>",
-        "<bbbba, er1>",
-        "<ababab, er1>",
-        "<bbbbb, er1>",
-    ]
-
-
-def test_mini_language_program():
-    tokens = tokens_of("mini_linguagem.txt", "mini_programa.txt")
-    assert tokens[:8] == [
-        "<int, int>",
-        "<x1, id>",
-        "<=, atrib>",
-        "<10, num>",
-        "<;, ponto_virgula>",
-        "<while, while>",
-        "<(, abre_par>",
-        "<x1, id>",
-    ]
-    assert "<>=, op_rel>" in tokens
-    assert "<3.14, real>" in tokens
-    assert "<!=, op_rel>" in tokens
-    assert "<@, erro!>" in tokens
-    assert sum(t.endswith("erro!>") for t in tokens) == 1
-    assert "<if, if>" in tokens and "<else, else>" in tokens
-
-
-def test_keywords_beat_identifiers_but_longer_identifiers_win():
-    result = generate_analyzer(read_text(EXAMPLES / "definitions" / "mini_linguagem.txt"))
-    tokens = [str(t) for t in run_analyzer(result.table, "if iff ifx else elsewhere")]
-    assert tokens == ["<if, if>", "<iff, id>", "<ifx, id>", "<else, else>", "<elsewhere, id>"]
-
-
-def test_whole_word_mode_on_example_1():
-    result = generate_analyzer(read_text(EXAMPLES / "definitions" / "ex1_id_num.txt"))
-    tokens = [str(t) for t in run_analyzer(result.table, "abc 12ab 007", whole_words=True)]
-    assert tokens == ["<abc, id>", "<12ab, erro!>", "<007, erro!>"]
-
-
-def test_design_and_execution_are_independent_through_the_saved_table(tmp_path):
-    result = generate_analyzer(read_text(EXAMPLES / "definitions" / "mini_linguagem.txt"))
-    save_table(result.table, tmp_path / "t.json")
-    text = read_text(EXAMPLES / "source_files" / "mini_programa.txt")
-    assert run_analyzer(load_table(tmp_path / "t.json"), text) == run_analyzer(result.table, text)
-
-
-def test_generation_exposes_every_intermediate_automaton():
-    result = generate_analyzer(read_text(EXAMPLES / "definitions" / "ex1_id_num.txt"))
-    assert result.token_names == ("id", "num")
-    assert set(result.afds) == set(result.minimized_afds) == {"id", "num"}
-    assert result.afnd.start == 0
-    for name in result.token_names:
-        assert len(result.minimized_afds[name].states) <= len(result.afds[name].states)
-
-
-@pytest.mark.parametrize(
-    ("er_a", "er_b"),
-    [("a?(a|b)+", "(a|b)+"), ("(a|b)*", "(a*b*)*"), ("[0-9]+", "[0-9][0-9]*")],
-)
-def test_equivalent_expressions_produce_identical_tables(er_a, er_b):
-    table_a = generate_analyzer(f"p: {er_a}\n").table
-    table_b = generate_analyzer(f"p: {er_b}\n").table
-    # Mesma linguagem + mesmo rótulo => mesma tabela após minimização do AFD da ER.
-    from gal.algorithms import minimize
-
-    assert minimize(table_a) == minimize(table_b)
+    assert next(t for t in execution.tokens if t.lexeme == "3.14").category == "num_real"

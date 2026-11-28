@@ -1,0 +1,7 @@
+var i, soma : inteiro;
+
+inicio
+  soma := 0;
+  se soma > 50 escreva("grande");
+  i := 1
+fim.
