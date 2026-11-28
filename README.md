@@ -8,23 +8,7 @@ Este projeto acadêmico tem como objetivo disponibilizar um framework para a ger
 
 Na etapa léxica, expressões regulares são convertidas em autômatos finitos, manipuladas e otimizadas para gerar tabelas de reconhecimento de lexemas e identificação de erros. Na etapa sintática, gramáticas livres de contexto são utilizadas para calcular conjuntos FIRST e FOLLOW, construir tabelas SLR(1) e analisar entradas.
 
-Os componentes GAL, GAS e integração podem ser utilizados de forma independente ou combinados em um pipeline completo de análise léxica e sintática.
-
-## Funcionalidades previstas
-
-- Conversão de expressões regulares em autômatos finitos determinísticos (AFD).
-
-- Minimização de autômatos finitos.
-
-- União de autômatos por meio de transições ε.
-
-- Determinização de autômatos finitos não determinísticos (AFND).
-
-- Geração de tabelas de análise léxica.
-
-- Reconhecimento de lexemas e identificação de erros léxicos.
-
-O projeto encontra-se em desenvolvimento. As funcionalidades são implementadas e integradas progressivamente.
+Os componentes `GAL`, `GAS` e `integration` podem ser utilizados de forma independente ou combinados em um pipeline completo de análise léxica e sintática.
 
 ## Como executar o projeto
 
@@ -69,6 +53,21 @@ export PATH="/home/developer/.local/bin:$PATH"
 ```
 
 Use `gal --help`, `gas --help` ou `analyzer --help` para consultar todas as opções disponíveis.
+
+## Como adicionar arquivos de testes
+
+O diretório `examples/` guarda as entradas para o `GAL`, `GAS` e `integration`. Os arquivos de exemplo devem ser inseridos em `examples/` de acordo com a etapa que testam:
+
+### `examples/gal/`
+- `examples/gal/definitions/`: expressões regulares do analisador léxico, uma definição por linha. Cada linha é `nome: ER`. Mais detalhes na [Documentação do GAL](docs/gal/HOWTO.md)
+- `examples/gal/source_files/`: código-fonte que será analisado pelas expressões regulares definidas em `examples/gal/definitions/`.
+
+### `examples/gas/`
+- `examples/gas/grammars/`: gramáticas utilizadas pelo analisador sintático SLR. Mais detalhes na [Documentação do GAS](docs/gas/HOWTO.md)
+- `examples/gas/inputs/`: entradas com os terminais separados por espaço, usadas para testar as gramáticas em `examples/gas/grammars/`.
+
+### `examples/integration/`
+- `examples/integration/`: arquivos necessários para testar o fluxo integrado. Incluem o léxico, as palavras reservadas, a gramática e os códigos-fonte a serem analisados. Mais detalhes na [Documentação da integração](docs/integration/HOWTO.md)
 
 ## Documentação
 
@@ -172,45 +171,6 @@ O código está organizado em camadas:
 
 ### Alguns exemplos de responsabilidades:
 
-> Os nomes são sugestões, mas a separação de responsabilidades é o aspecto fundamental.
-
-```plaintext
-domain/
-├── models/
-│   ├── automaton.py
-│   ├── state.py
-│   ├── transition.py
-│   └── lexical_table.py
-│
-├── algorithms/
-│   ├── regex_to_automaton.py
-│   ├── minimization.py
-│   ├── union.py
-│   └── determinization.py
-│
-├── application/
-│   ├── project/
-│   │   └── analyzer_generator.py
-│   │
-│   ├── execution/
-│   │   └── lexical_analyzer.py
-│   │
-│   └── results/
-│       └── operation_result.py
-│
-├── infrastructure/
-│   ├── readers/
-│   │   ├── definition_reader.py
-│   │   └── source_reader.py
-│   │
-│   └── writers/
-│       └── output_writer.py
-│
-└── presentation/
-    ├── cli/
-    └── tables/
-```
-
 `domain/` — Modelo do domínio
 
 ##### Representa os conceitos fundamentais do projeto:
@@ -292,3 +252,20 @@ Desenvolver um framework capaz de gerar analisadores léxicos a partir de defini
 ## Desenvolvimento
 
 O projeto será desenvolvido de forma colaborativa, utilizando Git para controle de versão e GitHub para hospedagem do repositório e gerenciamento das atividades.
+
+## Autores
+<table>
+    <tr>
+    <td align="center">
+        <a href="https://github.com/phpkannenberg"> <img src="https://avatars.githubusercontent.com/u/196403120?v=4" width="145" height="90" style="border-radius: 50%;" alt="Foto de Pedro Henrique"/><br> <sub><b>Pedro Henrique</b></sub> </a>
+    </td>
+        <td align="center"> <a href="https://github.com/JunhaumHayden"> <img src="https://avatars.githubusercontent.com/u/79289647?v=4" width="165" height="90" style="border-radius: 50%;" alt="Foto de Carlos Hayden"/><br> <sub><b>Carlos Hayden</b></sub> </a>
+    </td>
+        <td align="center"> <a href="https://github.com/RobertaPiskor"> <img src="https://avatars.githubusercontent.com/u/249499402?v=4" width="165" height="90" style="border-radius: 50%;" alt="Foto de Roberta Piskor"/><br> <sub><b>Roberta Piskor</b></sub> </a> </td>
+    </td>
+        <td align="center"> <a href="https://github.com/MarinaEmerim"> <img src="https://cameronmcefee.com/img/work/the-octocat/original.jpg" width="145" height="90" style="border-radius: 50%;" alt="Foto de Marina Emerim"/><br> <sub><b>Marina Emerim</b></sub> </a> </td>
+    </tr>
+    
+</table>
+<p align="center"> <em>🧠💻 Built with data, code & caffeine.<br> May the <strong>rent</strong> be ever in your favor.</em> ☕✨ </p>
+
