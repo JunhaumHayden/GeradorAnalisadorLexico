@@ -4,7 +4,7 @@ import json
 import pytest
 
 from integration.adapters import ResolvedToken
-from integration.banner import SUBTITLE, TITLE, print_banner, render_banner
+from integration.banner import BANNER, SUBTITLE, print_banner
 from integration.errors import ProjectFormatError
 from integration.logger import PREFIX, StepLogger
 from integration.project import MANIFEST_FILE, load_project, save_project
@@ -55,37 +55,28 @@ def test_loading_a_corrupt_manifest(tmp_path, project, content):
 
 
 # --- letreiro e logger -----------------------------------------------------
+def test_print_banner_writes_the_banner_and_then_the_subtitle():
+    stream = io.StringIO()
+    print_banner(stream)
+    text = stream.getvalue()
+    art = BANNER.strip("\n")
+    assert art in text
+    assert SUBTITLE in text
+    assert text.index(art) < text.index(SUBTITLE)
 
 
-def test_banner_has_five_rows_that_fit_a_terminal():
-    rows = render_banner(TITLE).splitlines()
-    assert len(rows) == 5
-    assert max(len(r) for r in rows) <= 60
+def test_banner_is_not_empty_and_fits_a_terminal():
+    rows = BANNER.strip("\n").splitlines()
+    assert rows
+    assert max(len(row) for row in rows) <= 80
 
 
-def test_banner_fill_character_is_configurable():
-    assert set(render_banner("I", fill="*")) <= {"*", " ", "\n"}
-
-
-def test_banner_letters_are_distinct():
-    glyphs = {render_banner(c) for c in "INE5421"}
-    assert len(glyphs) == 7
-
-
-def test_print_banner_uses_blocks_on_utf8_and_hashes_on_ascii():
-    utf8 = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
-    print_banner(utf8)
-    utf8.seek(0)
-    assert "█" in utf8.buffer.getvalue().decode("utf-8")
-    assert SUBTITLE in utf8.buffer.getvalue().decode("utf-8")
-
-    ascii_stream = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
-    print_banner(ascii_stream)
-    ascii_stream.flush()
-    text = ascii_stream.buffer.getvalue().decode("ascii")
-    assert "#" in text
-    assert "█" not in text
-
+def test_print_banner_works_on_an_ascii_only_terminal():
+    # O letreiro é ASCII puro: não pode falhar em terminais sem UTF-8.
+    stream = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
+    print_banner(stream)
+    stream.flush()
+    assert SUBTITLE in stream.buffer.getvalue().decode("ascii")
 
 def test_logger_prefixes_every_message(capsys):
     log = StepLogger()

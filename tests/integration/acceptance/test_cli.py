@@ -2,7 +2,7 @@
 
 import pytest
 
-from integration.banner import SUBTITLE
+from integration.banner import BANNER, SUBTITLE
 from integration.cli import main
 from integration.logger import PREFIX
 from support import EX01_DIR, EX01_GRAMMAR
@@ -42,10 +42,10 @@ def lines(text):
 def test_banner_comes_first_then_the_logs(tmp_path, capsys):
     assert generate(tmp_path / "p", banner=True) == 0
     out = capsys.readouterr().out
+    art = BANNER.strip("\n")
+    assert art in out
     assert SUBTITLE in out
-    assert out.index(SUBTITLE) < out.index(PREFIX)
-    first = lines(out)[0]
-    assert set(first) <= {"█", "#", " "}
+    assert out.index(art) < out.index(SUBTITLE) < out.index(PREFIX)
 
 
 @pytest.mark.parametrize(
