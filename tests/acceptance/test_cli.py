@@ -6,7 +6,7 @@ import pytest
 
 from gal.presentation.cli import main
 
-EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples/gal"
 DEFINITIONS = EXAMPLES / "definitions"
 SOURCES = EXAMPLES / "source_files"
 
