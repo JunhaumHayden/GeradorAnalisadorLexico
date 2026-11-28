@@ -1,12 +1,14 @@
-#vGAL — Gerador de Analisadores Léxicos
+# Gerador e Analisador Léxico-Sintático
 
-Framework para geração de analisadores léxicos a partir de definições de expressões regulares, utilizando algoritmos de construção e manipulação de autômatos finitos.
+Framework para geração e integração de analisadores léxicos e sintáticos.
 
 ## Sobre o projeto
 
-O GAL é um projeto acadêmico desenvolvido com o objetivo de construir um framework capaz de gerar analisadores léxicos a partir de definições de expressões regulares.
+Este projeto acadêmico tem como objetivo disponibilizar um framework para a geração e análise de linguagens por meio de analisadores léxicos e sintáticos.
 
-A proposta envolve a conversão de expressões regulares em autômatos finitos, a manipulação e otimização desses autômatos e a geração de estruturas utilizadas no reconhecimento de lexemas.
+Na etapa léxica, expressões regulares são convertidas em autômatos finitos, manipuladas e otimizadas para gerar tabelas de reconhecimento de lexemas e identificação de erros. Na etapa sintática, gramáticas livres de contexto são utilizadas para calcular conjuntos FIRST e FOLLOW, construir tabelas SLR(1) e analisar entradas.
+
+Os componentes GAL, GAS e integração podem ser utilizados de forma independente ou combinados em um pipeline completo de análise léxica e sintática.
 
 ## Funcionalidades previstas
 
@@ -22,7 +24,64 @@ A proposta envolve a conversão de expressões regulares em autômatos finitos, 
 
 - Reconhecimento de lexemas e identificação de erros léxicos.
 
-O projeto encontra-se em desenvolvimento. As funcionalidades serão implementadas e integradas progressivamente.
+O projeto encontra-se em desenvolvimento. As funcionalidades são implementadas e integradas progressivamente.
+
+## Como executar o projeto
+
+Recomenda-se abrir o repositório em um Dev Container compatível com Docker. Dentro do diretório `/workspace`, instale o projeto em modo editável:
+
+```bash
+pip install -e ".[dev]"
+```
+
+Os principais comandos disponíveis são:
+
+- `gal`: gera e executa analisadores léxicos.
+- `gas`: gera e executa analisadores sintáticos SLR.
+- `analyzer`: integra o analisador léxico, a tabela de símbolos e o analisador sintático.
+
+Exemplo resumido de execução integrada:
+
+```bash
+analyzer gerar \
+  --lexico examples/integration/ex01/lexico.txt \
+  --gramatica examples/gas/grammars/ex01.txt \
+  --reservadas examples/integration/ex01/reservadas.txt \
+  -o build/projeto
+
+analyzer analisar build/projeto examples/integration/ex01/fonte_ok.txt
+```
+
+O projeto pode ser executado individualmente também:
+
+```bash
+gal gerar examples/gal/definitions/ex1_id_num.txt -o build/tabela.json
+gal analisar build/tabela.json examples/gal/source_files/ex1_fonte.txt
+
+gas gerar examples/gas/grammars/expressoes.txt -o build/sintatica.json
+gas analisar build/sintatica.json examples/gas/inputs/expr_ok.txt
+```
+
+Se os comandos não forem encontrados após a instalação, adicione o diretório local de executáveis ao `PATH`:
+
+```bash
+export PATH="/home/developer/.local/bin:$PATH"
+```
+
+Use `gal --help`, `gas --help` ou `analyzer --help` para consultar todas as opções disponíveis.
+
+## Documentação
+
+- [Como executar](docs/HOWTO.md)
+- [Documentação do GAL](docs/gal/HOWTO.md)
+- [Documentação do GAS](docs/gas/HOWTO.md)
+- [Documentação da integração](docs/integration/HOWTO.md)
+- [Requisitos funcionais](docs/requirements/functional.md)
+- [Requisitos não funcionais](docs/requirements/non_functional.md)
+- [Arquitetura](docs/architecture/decisions/arquitecture.md)
+- [Decisões arquiteturais](docs/architecture/decisions/0001-gal-gas-pacotes-independentes.md)
+- [Diagrama de classes](docs/diagrams/classDiagram.md)
+- [Diagrama de fluxo](docs/diagrams/flowDiagram.md)
 
 ## Tecnologias
 
@@ -77,24 +136,38 @@ O código está organizado em camadas:
 ├── .github/
 │   └── ISSUE_TEMPLATE/
 ├── docs/
+│   ├── gal/
+│   ├── gas/
+│   ├── integration/
 │   ├── requirements/
 │   ├── architecture/
 │   │   └── decisions/
 │   └── diagrams/
 ├── examples/
-│   ├── definitions/
-│   └── source_files/
+│   ├── gal/{definitions,source_files}/
+│   ├── gas/{grammars,inputs}/
+│   └── integration/            # definições + gramática + fonte do mesmo "idioma"
 ├── src/
-│   └── gal/
-│       ├── domain/
-│       ├── algorithms/
-│       ├── application/
-│       ├── infrastructure/
-│       └── presentation/
+│   ├── gal/
+│   │   ├── domain/
+│   │   ├── algorithms/
+│   │   ├── application/
+│   │   ├── infrastructure/
+│   │   └── presentation/
+│   ├── gas/                    # novo, mesmas camadas do gal
+│   │   ├── domain/             # Grammar, Production, Terminal/NonTerminal, ParseTable, ParseTree, erros
+│   │   ├── algorithms/         # FIRST/FOLLOW, fatoração, recursão à esquerda, construção da tabela, driver do parser
+│   │   ├── application/        # leitura da gramática, generate_parser, run_parser
+│   │   ├── infrastructure/     # arquivos de gramática, persistência da tabela sintática
+│   │   └── presentation/       # CLI (`gas`), visualização de tabela e de árvore
+│   └── integration/            # composição: gal + gas
+│       ├── adapters.py         # tokens do gal -> entrada do gas
+│       ├── use_cases.py        # valida terminais da gramática e roda o pipeline completo
+│       └── cli.py              # comando de ponta a ponta
 └── tests/
-    ├── unit/
-    ├── integration/
-    └── acceptance/
+    ├── gal/{unit,integration,acceptance}/
+    ├── gas/{unit,integration,acceptance}/
+    └── integration/            # pipeline gal -> gas e teste de arquitetur
 ```
 
 ### Alguns exemplos de responsabilidades:
