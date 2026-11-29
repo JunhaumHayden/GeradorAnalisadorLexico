@@ -123,7 +123,67 @@ analyzer mostrar sintatica build/projeto            # tabela SLR (ACTION/GOTO)
 analyzer mostrar tokens    build/projeto FONTE      # tokens e TS de um texto fonte
 ```
 
-## 5. Exemplos (`examples/integration/ex01/`)
+## 5. Primeiro exemplo: 
+
+### Frase "Ana anda na rua"
+
+O exemplo mais curto, para entender o fluxo antes de usar uma linguagem de programação
+(`examples/integration/frase/`):
+
+| Arquivo                    | Conteúdo                                              |
+|----------------------------|-------------------------------------------------------|
+| `lexico.txt`               | quatro padrões: `nome: Ana`, `verbo: anda`, `prep: na`, `subst: rua` |
+| `gramatica.txt`            | `<frase> ::= <sujeito> <predicado>`, `<sujeito> ::= nome`, `<predicado> ::= verbo <lugar>`, `<lugar> ::= prep subst` |
+| `fonte_ok.txt`             | `Ana anda na rua` (aceita)                            |
+| `fonte_erro_ordem.txt`     | `rua anda na Ana` (palavras certas, ordem errada)     |
+| `fonte_erro_lexico.txt`    | `Aan anda nr aua` (palavras escritas errado)          |
+| `fonte_erro_incompleta.txt`| `Ana anda na` (falta a última palavra)                |
+
+Não há palavras reservadas: o léxico só conhece as quatro palavras, e os nomes dos padrões são
+os terminais da gramática.
+
+```bash
+analyzer gerar --lexico examples/integration/frase/lexico.txt \
+  --gramatica examples/integration/frase/gramatica.txt -o build/frase
+analyzer analisar build/frase examples/integration/frase/fonte_ok.txt --tokens --pilha
+```
+```bash
+analyzer mostrar lexica    build/frase # Tabela de análise léxica
+
+analyzer mostrar sintatica build/frase # Tabela SLR (ACTION/GOTO)
+
+```
+
+Resultado esperado para cada fonte:
+
+| Fonte                | Resultado                                                                 |
+|----------------------|---------------------------------------------------------------------------|
+| `Ana anda na rua`    | `Entrada ACEITA`; tokens `<nome, 0> <verbo, 1> <prep, 2> <subst, 3>`       |
+| `rua anda na Ana`    | `REJEITADA: linha 1, coluna 1: token inesperado 'rua' (esperado: nome)`   |
+| `Aan anda nr aua`    | `REJEITADA: 3 erro(s) léxico(s)` (`Aan`, `nr`, `aua`); o parser nem roda  |
+| `Ana anda na`        | `REJEITADA: fim inesperado da entrada (esperado: subst)`                  |
+
+A pilha da frase correta (9 passos) mostra o parser empilhando (`empilhar N`) e reduzindo
+(`reduzir ...`) até aceitar:
+
+```
+passo | pilha                              | entrada | ação
+------+------------------------------------+---------+------------------------------------------
+1     | 0                                  | nome    | empilhar 3
+2     | 0 nome 3                           | verbo   | reduzir <sujeito> ::= nome
+3     | 0 sujeito 2                        | verbo   | empilhar 5
+4     | 0 sujeito 2 verbo 5                | prep    | empilhar 7
+5     | 0 sujeito 2 verbo 5 prep 7         | subst   | empilhar 8
+6     | 0 sujeito 2 verbo 5 prep 7 subst 8 | $       | reduzir <lugar> ::= prep subst
+7     | 0 sujeito 2 verbo 5 lugar 6        | $       | reduzir <predicado> ::= verbo <lugar>
+8     | 0 sujeito 2 predicado 4            | $       | reduzir <frase> ::= <sujeito> <predicado>
+9     | 0 frase 1                          | $       | aceitar
+```
+
+Para mostrar as tabelas geradas: `analyzer mostrar lexica build/frase` e
+`analyzer mostrar sintatica build/frase` (a tabela SLR tem só 9 estados).
+
+### Exemplos mais próximos de uma linguagem (`examples/integration/ex01/`)
 
 Linguagem da gramática `examples/gas/grammars/ex01.txt`:
 
@@ -138,7 +198,7 @@ Linguagem da gramática `examples/gas/grammars/ex01.txt`:
 Limitações: o léxico não ignora comentários (o GAL só pula espaços e quebras de linha), e
 `literal` aceita ASCII imprimível e letras acentuadas Latin-1, sem aspas internas.
 
-## 6. Mapa do código (`src/integration/`)
+## 7. Mapa do código (`src/integration/`)
 
 | Módulo            | Papel                                                          |
 |-------------------|----------------------------------------------------------------|
@@ -147,4 +207,4 @@ Limitações: o léxico não ignora comentários (o GAL só pula espaços e queb
 | `use_cases.py`    | `generate_project` e `analyze_source`                          |
 | `project.py`      | diretório de projeto (salvar/carregar)                         |
 | `logger.py`, `banner.py`, `views.py` | registro de passos, letreiro, tabelas e veredito |
-| `cli.py`          | comando `analyzer`                                              |
+| `cli.py`          | comando `analyzer` 

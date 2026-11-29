@@ -1,0 +1,11 @@
+# Gramática mínima da frase "Ana anda na rua".
+#   frase     = sujeito + predicado
+#   sujeito   = nome
+#   predicado = verbo + lugar
+#   lugar     = preposição + substantivo
+# Os terminais (nome, verbo, prep, subst) são os padrões do léxico.
+
+<frase> ::= <sujeito> <predicado>
+<sujeito> ::= nome
+<predicado> ::= verbo <lugar>
+<lugar> ::= prep subst

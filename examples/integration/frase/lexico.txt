@@ -1,0 +1,11 @@
+# Exemplo mínimo: o léxico só conhece as quatro palavras da frase.
+# Cada padrão tem o nome da categoria gramatical, que é também o nome do
+# terminal usado na gramática (gramatica.txt).
+#
+# Qualquer outra sequência de letras (ex.: "Aan", "nr", "aua") não casa com
+# nenhum padrão e vira erro léxico.
+
+nome: Ana
+verbo: anda
+prep: na
+subst: rua
