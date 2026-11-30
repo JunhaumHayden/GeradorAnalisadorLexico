@@ -125,7 +125,7 @@ analyzer mostrar tokens    build/projeto FONTE      # tokens e TS de um texto fo
 
 ## 5. Primeiro exemplo: 
 
-### Frase "Ana anda na rua"
+### Exemplo: "Ana anda na rua"
 
 O exemplo mais curto, para entender o fluxo antes de usar uma linguagem de programação
 (`examples/integration/frase/`):
@@ -183,7 +183,7 @@ passo | pilha                              | entrada | ação
 Para mostrar as tabelas geradas: `analyzer mostrar lexica build/frase` e
 `analyzer mostrar sintatica build/frase` (a tabela SLR tem só 9 estados).
 
-### Exemplos mais próximos de uma linguagem (`examples/integration/ex01/`)
+### Exemplo: teste final (`examples/integration/ex01/`)
 
 Linguagem da gramática `examples/gas/grammars/ex01.txt`:
 
@@ -197,6 +197,14 @@ Linguagem da gramática `examples/gas/grammars/ex01.txt`:
 
 Limitações: o léxico não ignora comentários (o GAL só pula espaços e quebras de linha), e
 `literal` aceita ASCII imprimível e letras acentuadas Latin-1, sem aspas internas.
+
+```bash
+analyzer gerar --lexico examples/integration/ex01/lexico.txt  \
+               --gramatica examples/gas/grammars/ex01.txt  \
+               --reservadas examples/integration/ex01/reservadas.txt \
+               -o build/ex01
+analyzer analisar build/ex01 examples/integration/ex01/fonte_ok.txt --tokens --pilha
+```
 
 ## 7. Mapa do código (`src/integration/`)
 
